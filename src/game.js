@@ -150,55 +150,33 @@ function show(plate, arm) {
 }
 
 function landedOnPrize() {
-  // When the tip is the pivot, it stays at 12 o'clock regardless of arm rotation.
-  const direction = mode === 'tip' ? 0 : pose.arm;
-  const center = pose.plate + (mode === 'gravity' ? 180 : 0);
-  const distance = Math.abs(angleMod(direction - center + 180) - 180);
-  return mode === 'classic' ? distance < halfSlice : distance >= halfSlice;
+  const offset = angleMod(pose.plate - pose.arm + 180) - 180;
+  return mode === 'classic' && Math.abs(offset) < halfSlice;
 }
 
-function randomStop() {
-  const a = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * 360 - 180;
-  // Keep an exact 10% winning region while leaving space for the gold divider.
-  const d = Math.abs(a);
-  const gap = 3;
-  const safe = d < halfSlice
-    ? d * (halfSlice - gap) / halfSlice
-    : d + gap * (180 - d) / (180 - halfSlice);
-  return Math.sign(a) * safe;
-}
-
-// Integrate a damped pendulum at a fixed rate, independent of display frame rate.
-function makeSwing(initialSpeed) {
-  const angles = [0];
+// Release the pendulum at the exact angle and speed of the stop event.
+// Integrate in fixed steps so frame rate does not affect the swing.
+function makeSwing(angle, speed, gentle) {
   const rate = 240;
-  let radians = 0;
-  let speed = initialSpeed;
-  for (let i = 0; i < 6 * rate; i++) {
-    const drag = 1.2 + 1.6 * Math.max(0, Math.min(1, (i / rate - 1.75) / 2));
-    speed += (58 * Math.sin(radians) - drag * speed) / rate;
-    radians += speed / rate;
+  const angles = [angle];
+  let radians = angle * toRad;
+  // A tiny nudge breaks the unstable equilibrium if stopped exactly at startup.
+  let velocity = angle === 0 && speed === 0 ? .05 : speed * toRad;
+  for (let i = 0; i < 10 * rate; i++) {
+    const drag = gentle ? 7 : 1.6 + 2.1 * Math.min(1, i / (rate * .8));
+    velocity += (66 * Math.sin(radians) - drag * velocity) / rate;
+    radians += velocity / rate;
     angles.push(radians / toRad);
+    if (Math.abs(velocity) < .03 && Math.cos(radians) < -.99999) break;
   }
-  const down = Math.round((angles.at(-1) - 180) / 360) * 360 + 180;
-  return t => {
-    if (t >= 1) return down;
-    const index = t * (angles.length - 1);
+  const down = 180 + Math.round((angles.at(-1) - 180) / 360) * 360;
+  angles.push(down);
+  return elapsed => {
+    const index = Math.max(0, elapsed) * rate / 1000;
+    if (index >= angles.length - 1) return null;
     const i = Math.floor(index);
     return angles[i] + (angles[i+1] - angles[i]) * (index-i);
   };
-}
-const swing = makeSwing(36);
-const gentleSwing = makeSwing(2);
-
-// Continuous speed through acceleration, steady rotation, and braking.
-function travel(t) {
-  const ramp = .12;
-  const brake = .34;
-  const area = brake - ramp/2 + (1-brake)/3;
-  if (t < ramp) return t*t / (2*ramp*area);
-  if (t < brake) return (t-ramp/2) / area;
-  return 1 - (1-brake) / (3*area) * ((1-t) / (1-brake)) ** 3;
 }
 
 function replayLabel(text) {
@@ -214,66 +192,101 @@ function clearResult() {
   clearConfetti();
 }
 
+const countdown = $('#countdown');
+const countNumber = $('#count-number');
+const countRing = $('#count-ring');
+const countdownMs = 3000;
+// Speeds in degrees per second. Only the freely spinning needles need a run-up.
+const motion = {
+  classic:  { speed: 450, rampMs: 0 },
+  tip:      { speed: 1080, rampMs: 260 },
+  gravity:  { speed: 1260, rampMs: 220 },
+  together: { speed: 450, rampMs: 0 }
+};
+
 function start() {
-  if (round) return;
   closeMenu();
   clearResult();
   prepareAudio();
-  tone(550, .13, .075, 0, 870);
-  const classic = mode === 'classic';
-  const startPlate = classic ? angleMod(pose.plate) : 0;
-  show(startPlate, 0);
-  if (mode === 'together') placeLabels();
-  const destination = classic ? randomStop() : 42 + Math.random() * 276;
-  const time = { classic: 4900, tip: 4650, gravity: 6000, together: 4700 };
+  const now = performance.now();
   const gentle = reducedMotion.matches;
+  const from = mode === 'classic' || mode === 'together' ? pose.plate : pose.arm;
   round = {
-    gentle,
-    start: performance.now(),
-    duration: time[mode],
-    from: startPlate,
-    distance: (gentle ? 1 : 5) * 360 + angleMod(destination - startPlate),
-    lastTick: 0, lastSound: 0, stopping: false
+    phase: 'countdown', startAt: now + countdownMs, from, gentle,
+    speed: motion[mode].speed / (gentle ? 3 : 1),
+    rampMs: motion[mode].rampMs,
+    lastTick: Math.floor(from / 24), lastSound: 0
   };
-  document.body.classList.add('spinning');
-  modeButton.disabled = true;
-  spin.disabled = !classic;
-  replayLabel(spin.disabled ? '转动中…' : '停止转动');
-  requestAnimationFrame(animate);
+  modeButton.disabled = spin.disabled = true;
+  countdown.hidden = false;
+  animate(now);
 }
 
-function stopEarly() {
-  if (mode !== 'classic' || round.stopping || spin.disabled) return;
-  // The original destination stays fixed even when the host skips the wait.
-  const now = performance.now();
-  const remaining = round.duration - (now - round.start);
-  if (remaining > 1600) {
-    const delta = angleMod(round.from + round.distance - pose.plate);
-    round.from = pose.plate;
-    round.distance = delta < 215 ? delta + 360 : delta;
-    round.start = now;
-    round.duration = Math.min(1550, 560 + round.distance * 1.8);
-    round.stopping = true;
+function countDown(remaining) {
+  const digit = Math.ceil(remaining / 1000);
+  if (digit !== round.digit) {
+    round.digit = digit;
+    const span = document.createElement('span');
+    span.textContent = digit;
+    countNumber.replaceChildren(span);
+    tone(660, .22, .13);
   }
-  spin.disabled = true;
-  replayLabel('即将揭晓');
+  countRing.style.strokeDashoffset = round.gentle ? 0 : 100 * (1 - remaining / countdownMs);
+}
+
+// Integrate the speed curve so the stop event has the same angle and velocity
+// as the animation, even when the button is pressed during acceleration.
+function rotateAt(now) {
+  const elapsed = Math.max(0, now - round.startAt);
+  const u = round.rampMs ? Math.min(1, elapsed / round.rampMs) : 1;
+  const travelMs = elapsed < round.rampMs
+    ? round.rampMs * u ** 3 * (1 - u / 2)
+    : elapsed - round.rampMs / 2;
+  const angle = angleMod(round.from + round.speed * travelMs / 1000);
+  switch (mode) {
+    case 'classic': show(angle, 0); break;
+    case 'tip':
+    case 'gravity': show(0, angle); break;
+    case 'together': show(angle, angle); break;
+  }
+  return round.speed * u * u * (3 - 2 * u);
 }
 
 function animate(now) {
-  const t = Math.max(0, Math.min(1, (now - round.start) / round.duration));
-  // Orient the lettering during the fast part of the turn so it lands upright.
-  if (t >= .22 && !round.labelsPlaced && (mode === 'classic' || mode === 'together')) {
-    const stop = angleMod(round.from + round.distance);
-    placeLabels(stop > 90 && stop < 270);
-    round.labelsPlaced = true;
+  if (round.phase === 'countdown') {
+    const remaining = round.startAt - now;
+    if (remaining > 0) {
+      countDown(Math.min(countdownMs, remaining));
+      round.frame = requestAnimationFrame(animate);
+      return;
+    }
+    countdown.hidden = true;
+    round.phase = 'spinning';
+    document.body.classList.add('spinning');
+    spin.disabled = false;
+    replayLabel('停止转动');
+    tone(990, .28, .12, 0, 1320);
   }
-  const progress = round.stopping ? 1 - (1-t) ** 3 : travel(t);
-  const plate = round.from + round.distance * progress;
-  switch (mode) {
-    case 'classic': show(plate, 0); break;
-    case 'tip': show(0, (round.gentle ? 1 : 4) * 360 * progress); break;
-    case 'gravity': show(0, round.gentle ? gentleSwing(t) : swing(t)); break;
-    case 'together': show(plate, plate); break;
+
+  if (round.phase === 'coasting') {
+    // The derivative starts at the release speed and falls to zero.
+    const u = Math.max(0, Math.min(1, (now - round.releasedAt) / round.coastMs));
+    const angle = angleMod(round.releaseAngle + round.coastArc * (1 - (1 - u) ** 3));
+    show(angle, angle);
+    if (u === 1) {
+      finish();
+      return;
+    }
+  } else if (round.phase === 'falling') {
+    const arm = round.swing(now - round.releasedAt);
+    if (arm === null) {
+      show(0, 180);
+      finish();
+      return;
+    }
+    show(0, arm);
+  } else {
+    rotateAt(now);
   }
   const tick = Math.floor((pose.plate || pose.arm) / 24);
   if (tick !== round.lastTick && now - round.lastSound > 58) {
@@ -281,9 +294,43 @@ function animate(now) {
     round.lastSound = now;
   }
   round.lastTick = tick;
-  if (t < 1) {
-    requestAnimationFrame(animate);
+  round.frame = requestAnimationFrame(animate);
+}
+
+function activate(event) {
+  if (!round) return start();
+  if (round.phase !== 'spinning') return;
+  const now = performance.now();
+  const clickedAt = event.timeStamp > 0 && event.timeStamp <= now ? event.timeStamp : now;
+  if (clickedAt < round.startAt) return;
+  cancelAnimationFrame(round.frame);
+  const speed = rotateAt(clickedAt);
+  if (mode === 'classic' || mode === 'tip') {
+    finish();
     return;
+  }
+
+  spin.disabled = true;
+  replayLabel('即将揭晓');
+  round.releasedAt = clickedAt;
+  if (mode === 'gravity') {
+    round.phase = 'falling';
+    round.swing = makeSwing(pose.arm, speed, round.gentle);
+  } else {
+    round.phase = 'coasting';
+    round.releaseAngle = pose.plate;
+    round.coastMs = round.gentle ? 850 : 1650;
+    round.coastArc = speed * (round.coastMs / 1000) / 3;
+    // Orient the text while the wheel is fast so it won't flip at rest.
+    const stop = angleMod(round.releaseAngle + round.coastArc);
+    placeLabels(stop > 90 && stop < 270);
+  }
+  round.frame = requestAnimationFrame(animate);
+}
+
+function finish() {
+  if (mode === 'classic') {
+    placeLabels(pose.plate > 90 && pose.plate < 270);
   }
   round = null;
   document.body.classList.remove('spinning');
@@ -459,7 +506,7 @@ fullscreen.addEventListener('click', async () => {
 document.addEventListener('fullscreenchange', syncFullscreen);
 document.addEventListener('webkitfullscreenchange', syncFullscreen);
 
-spin.addEventListener('click', () => round ? stopEarly() : start());
+spin.addEventListener('click', activate);
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
   const key = event.key.toLowerCase();
@@ -479,7 +526,7 @@ document.addEventListener('keydown', event => {
   }
   if (key === ' ') event.preventDefault();
   if (event.repeat) return;
-  if (key === ' ') spin.click();
+  if (key === ' ') activate(event);
   else if (/^[1-4]$/.test(key)) choose(Number(key) - 1);
   else if (key === 'm') sound.click();
   else if (key === 'f') fullscreen.click();

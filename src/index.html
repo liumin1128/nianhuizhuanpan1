@@ -59,7 +59,7 @@
         <svg aria-hidden="true" class="down" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div id="modes" role="group" aria-label="选择玩法" hidden>
-        <button type="button" aria-pressed="true"><kbd>1</kbd><span>经典模式<small>转盘随机停下，指针固定</small></span></button>
+        <button type="button" aria-pressed="true"><kbd>1</kbd><span>经典模式<small>指针固定，点击停下转盘</small></span></button>
         <button type="button" aria-pressed="false"><kbd>2</kbd><span>针尖起舞<small>针尖当轴，针尾转圈</small></span></button>
         <button type="button" aria-pressed="false"><kbd>3</kbd><span>地心引力<small>指针自由下落，左右摇摆</small></span></button>
         <button type="button" aria-pressed="false"><kbd>4</kbd><span>形影不离<small>指针和转盘一起旋转</small></span></button>
@@ -258,6 +258,19 @@
     <p class="hint"><kbd>空格键</kbd><span>开始抽奖</span></p>
   </main>
   <canvas id="confetti" aria-hidden="true"></canvas>
+  <div id="countdown" role="status" aria-live="assertive" aria-atomic="true" hidden>
+    <div class="count-face">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="46" stroke="#94cfff55" stroke-width="1.5"/>
+        <circle id="count-ring" cx="50" cy="50" r="46" pathLength="100"
+          stroke="#fff083" stroke-width="1.5" stroke-linecap="round"
+          stroke-dasharray="100" transform="rotate(-90 50 50)"/>
+        <use href="#twinkle" transform="translate(15 23) scale(.18)" fill="#fffce3"/>
+        <use href="#twinkle" transform="translate(85 76) scale(.22)" fill="#ffde3a"/>
+      </svg>
+      <div id="count-number"></div>
+    </div>
+  </div>
   <script src="game.js"></script>
 </body>
 </html>
