@@ -52,18 +52,10 @@
   </div>
 
   <header class="tools">
-    <div class="mode-picker">
-      <button type="button" class="tool" id="mode" aria-controls="modes" aria-expanded="false" aria-label="切换模式，当前为经典模式">
-        <svg aria-hidden="true"><use href="#gamepad"/></svg>
-        <span>经典模式</span>
-        <svg aria-hidden="true" class="down" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <div id="modes" role="group" aria-label="选择玩法" hidden>
-        <button type="button" aria-pressed="true"><kbd>1</kbd><span>经典模式<small>指针固定，点击停下转盘</small></span></button>
-        <button type="button" aria-pressed="false"><kbd>2</kbd><span>针尖起舞<small>针尖当轴，针尾转圈</small></span></button>
-        <button type="button" aria-pressed="false"><kbd>3</kbd><span>地心引力<small>指针自由下落，左右摇摆</small></span></button>
-        <button type="button" aria-pressed="false"><kbd>4</kbd><span>形影不离<small>指针和转盘一起旋转</small></span></button>
-      </div>
+    <div class="mode-status">
+      <svg aria-hidden="true"><use href="#gamepad"/></svg>
+      <span id="mode-name" role="status"></span>
+      <div class="progress" aria-hidden="true"></div>
     </div>
     <div class="utilities">
       <button type="button" class="tool" id="sound" title="关闭音效 (M)" aria-label="音效" aria-pressed="true">
@@ -80,7 +72,7 @@
       <h1><img src="assets/logo.webp" alt="幸运大转盘" draggable="false"></h1>
       <div id="result" role="status" aria-live="polite"></div>
     </div>
-    <div id="wheel" data-mode="classic" role="img" aria-label="顶部小扇形为一等奖，其余为谢谢参与，指针朝上">
+    <div id="wheel" data-mode="tip" role="img" aria-label="顶部小扇形为谢谢参与，其余为一等奖，指针朝上">
       <!-- A fixed gilt frame surrounds two independently movable layers. -->
       <svg class="rim" viewBox="-400 -400 800 800" aria-hidden="true">
         <defs>

@@ -6,10 +6,15 @@ const rotor = $('#rotor');
 const pointer = $('#pointer');
 const result = $('#result');
 const spin = $('#spin');
-const modeButton = $('#mode');
-const menu = $('#modes');
-const choices = [...menu.querySelectorAll('button')];
-const modes = ['classic', 'tip', 'gravity', 'together'];
+// The order is fixed. Each entry defines its cruising speed (degrees/s) and run-up.
+const modes = [
+  { id: 'tip',      name: '针尖起舞', speed: 1080, rampMs: 260 },
+  { id: 'gravity',  name: '地心引力', speed: 1260, rampMs: 220 },
+  { id: 'together', name: '形影不离', speed: 450,  rampMs: 0 },
+  { id: 'classic',  name: '正常模式', speed: 450,  rampMs: 0 }
+];
+const progress = $('.progress');
+const resultHoldMs = 3000;
 const toRad = Math.PI / 180;
 const halfSlice = 18; // 36° / 360° = 10%
 const angleMod = angle => (angle % 360 + 360) % 360;
@@ -93,15 +98,15 @@ function label(group, win, small, y, flip) {
 }
 
 function placeLabels(flip = false) {
-  const classic = mode === 'classic';
-  const bottom = mode === 'gravity';
+  const classic = mode.id === 'classic';
+  const bottom = mode.id === 'gravity';
   label($('#minor-label'), classic, true, bottom ? 257 : -257, flip);
   label($('#major-label'), !classic, false, bottom ? -247 : (classic ? 239 : 155), flip);
 }
 
 function drawFace() {
-  const classic = mode === 'classic';
-  const bottom = mode === 'gravity';
+  const classic = mode.id === 'classic';
+  const bottom = mode.id === 'gravity';
   const x = 330 * Math.sin(halfSlice * toRad);
   const y = -330 * Math.cos(halfSlice * toRad);
   const edges = 'M-' + x + ' ' + y + 'L0 0L' + x + ' ' + y;
@@ -151,7 +156,7 @@ function show(plate, arm) {
 
 function landedOnPrize() {
   const offset = angleMod(pose.plate - pose.arm + 180) - 180;
-  return mode === 'classic' && Math.abs(offset) < halfSlice;
+  return mode.id === 'classic' && Math.abs(offset) < halfSlice;
 }
 
 // Release the pendulum at the exact angle and speed of the stop event.
@@ -196,28 +201,19 @@ const countdown = $('#countdown');
 const countNumber = $('#count-number');
 const countRing = $('#count-ring');
 const countdownMs = 3000;
-// Speeds in degrees per second. Only the freely spinning needles need a run-up.
-const motion = {
-  classic:  { speed: 450, rampMs: 0 },
-  tip:      { speed: 1080, rampMs: 260 },
-  gravity:  { speed: 1260, rampMs: 220 },
-  together: { speed: 450, rampMs: 0 }
-};
 
 function start() {
-  closeMenu();
-  clearResult();
+  if (round?.phase === 'finished') advanceMode();
   prepareAudio();
   const now = performance.now();
   const gentle = reducedMotion.matches;
-  const from = mode === 'classic' || mode === 'together' ? pose.plate : pose.arm;
   round = {
-    phase: 'countdown', startAt: now + countdownMs, from, gentle,
-    speed: motion[mode].speed / (gentle ? 3 : 1),
-    rampMs: motion[mode].rampMs,
-    lastTick: Math.floor(from / 24), lastSound: 0
+    phase: 'countdown', startAt: now + countdownMs, gentle,
+    speed: mode.speed / (gentle ? 3 : 1),
+    rampMs: mode.rampMs,
+    lastTick: 0, lastSound: 0
   };
-  modeButton.disabled = spin.disabled = true;
+  spin.disabled = true;
   countdown.hidden = false;
   animate(now);
 }
@@ -242,8 +238,8 @@ function rotateAt(now) {
   const travelMs = elapsed < round.rampMs
     ? round.rampMs * u ** 3 * (1 - u / 2)
     : elapsed - round.rampMs / 2;
-  const angle = angleMod(round.from + round.speed * travelMs / 1000);
-  switch (mode) {
+  const angle = angleMod(round.speed * travelMs / 1000);
+  switch (mode.id) {
     case 'classic': show(angle, 0); break;
     case 'tip':
     case 'gravity': show(0, angle); break;
@@ -298,14 +294,14 @@ function animate(now) {
 }
 
 function activate(event) {
-  if (!round) return start();
+  if (!round || round.phase === 'finished') return start();
   if (round.phase !== 'spinning') return;
   const now = performance.now();
   const clickedAt = event.timeStamp > 0 && event.timeStamp <= now ? event.timeStamp : now;
   if (clickedAt < round.startAt) return;
   cancelAnimationFrame(round.frame);
   const speed = rotateAt(clickedAt);
-  if (mode === 'classic' || mode === 'tip') {
+  if (mode.id === 'classic' || mode.id === 'tip') {
     finish();
     return;
   }
@@ -313,7 +309,7 @@ function activate(event) {
   spin.disabled = true;
   replayLabel('即将揭晓');
   round.releasedAt = clickedAt;
-  if (mode === 'gravity') {
+  if (mode.id === 'gravity') {
     round.phase = 'falling';
     round.swing = makeSwing(pose.arm, speed, round.gentle);
   } else {
@@ -329,20 +325,21 @@ function activate(event) {
 }
 
 function finish() {
-  if (mode === 'classic') {
+  if (mode.id === 'classic') {
     placeLabels(pose.plate > 90 && pose.plate < 270);
   }
-  round = null;
+  round.phase = 'finished';
   document.body.classList.remove('spinning');
   document.body.classList.add('finished');
   const won = landedOnPrize();
   result.classList.toggle('win', won);
   result.textContent = won ? '恭喜抽中一等奖' : '谢谢参与';
   result.dataset.caption = result.textContent;
-  modeButton.disabled = spin.disabled = false;
-  replayLabel('再来一次');
+  spin.disabled = false;
+  replayLabel('开始下轮');
   if (won) celebrate();
   playResult(won);
+  round.advanceTimer = setTimeout(advanceMode, resultHoldMs);
 }
 
 // Short cues synthesized locally so the game works without an audio download.
@@ -446,40 +443,23 @@ function celebrate() {
   partyFrame = requestAnimationFrame(draw);
 }
 
-function closeMenu() {
-  menu.hidden = true;
-  modeButton.setAttribute('aria-expanded', 'false');
-}
-
-function choose(index) {
-  if (round) return;
-  closeMenu();
-  mode = modes[index];
-  const name = choices[index].querySelector('span').firstChild.textContent;
-  modeButton.querySelector('span').textContent = name;
-  modeButton.setAttribute('aria-label', '切换模式，当前为' + name);
-  choices.forEach((choice, i) => choice.setAttribute('aria-pressed', String(i === index)));
-  wheel.dataset.mode = mode;
+function prepareMode() {
+  wheel.dataset.mode = mode.id;
+  $('#mode-name').textContent = mode.name;
+  modes.forEach((item, i) => progress.children[i].classList.toggle('current', item === mode));
   clearResult();
   drawFace();
   show(0, 0);
   replayLabel('开始抽奖');
 }
 
-function toggleMenu() {
-  if (!menu.hidden) return closeMenu();
-  modeButton.setAttribute('aria-expanded', 'true');
-  menu.hidden = false;
-  choices[modes.indexOf(mode)].focus({preventScroll: true});
+function advanceMode() {
+  if (round?.phase !== 'finished') return;
+  clearTimeout(round.advanceTimer);
+  round = null;
+  mode = modes[(modes.indexOf(mode) + 1) % modes.length];
+  prepareMode();
 }
-modeButton.addEventListener('click', toggleMenu);
-choices.forEach((button, index) => button.addEventListener('click', () => choose(index)));
-document.addEventListener('pointerdown', event => {
-  if (!event.target.closest('.mode-picker')) closeMenu();
-});
-document.addEventListener('focusin', event => {
-  if (!event.target.closest('.mode-picker')) closeMenu();
-});
 
 const fullscreen = $('#fullscreen');
 const root = document.documentElement;
@@ -510,27 +490,13 @@ spin.addEventListener('click', activate);
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
   const key = event.key.toLowerCase();
-  if (!menu.hidden) {
-    if (key === 'escape') {
-      closeMenu();
-      modeButton.focus();
-      return;
-    }
-    if (key === 'arrowup' || key === 'arrowdown') {
-      event.preventDefault();
-      const i = choices.indexOf(document.activeElement);
-      choices[(i + (key === 'arrowup' ? 3 : 1)) % choices.length].focus();
-      return;
-    }
-    if (key === ' ') return;
-  }
   if (key === ' ') event.preventDefault();
   if (event.repeat) return;
   if (key === ' ') activate(event);
-  else if (/^[1-4]$/.test(key)) choose(Number(key) - 1);
   else if (key === 'm') sound.click();
   else if (key === 'f') fullscreen.click();
 });
 
 decorate();
-choose(0);
+for (const item of modes) progress.append(document.createElement('i'));
+prepareMode();
