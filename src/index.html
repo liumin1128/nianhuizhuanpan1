@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#213ed2">
+  <title>幸运大转盘 · 年会抽奖</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23ff344b'/%3E%3Cpath fill='%23ffde38' d='M16 3l4 9 9 1-7 6 2 10-8-5-8 5 2-10-7-6 9-1z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="gamepad" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd" d="M7.2 4.5c-2.8 0-4.3 2.1-5.1 5.8L.8 16.5c-.7 3.8 2.9 5.2 5.1 3l2.5-2.8h7.2l2.5 2.8c2.2 2.2 5.8.8 5.1-3l-1.3-6.2c-.8-3.7-2.3-5.8-5.1-5.8H7.2ZM6.2 8.7a1 1 0 1 1 2 0v1.4h1.4a1 1 0 0 1 0 2H8.2v1.4a1 1 0 0 1-2 0v-1.4H4.8a1 1 0 0 1 0-2h1.4V8.7Zm10.6.8a1.35 1.35 0 1 1 2.7 0 1.35 1.35 0 1 1-2.7 0Zm-2.9 3.2a1.35 1.35 0 1 1 2.7 0 1.35 1.35 0 1 1-2.7 0Z"/>
+      </symbol>
+      <symbol id="speaker" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M3 8h3l5-4c.9-.7 2-.2 2 1v14c0 1.2-1.2 1.7-2.1 1L6 16H3c-1.1 0-1.6-.7-1.6-1.7V9.7C1.4 8.7 2 8 3 8Z"/>
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.1">
+          <path d="M16 8.6a5 5 0 0 1 0 6.8M19.1 5.4a9.5 9.5 0 0 1 0 13.2"/>
+        </g>
+      </symbol>
+      <symbol id="mute" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M3 8h3l5-4c.9-.7 2-.2 2 1v14c0 1.2-1.2 1.7-2.1 1L6 16H3c-1.1 0-1.6-.7-1.6-1.7V9.7C1.4 8.7 2 8 3 8Z"/>
+        <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2" d="m16.7 9.5 5 5m0-5-5 5"/>
+      </symbol>
+      <symbol id="expand" viewBox="0 0 24 24">
+        <path d="M9 3H5a2 2 0 0 0-2 2v4m12-6h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4m12-6v4a2 2 0 0 1-2 2h-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="shrink" viewBox="0 0 24 24">
+        <path d="M3 9h4a2 2 0 0 0 2-2V3m12 6h-4a2 2 0 0 1-2-2V3M9 21v-4a2 2 0 0 0-2-2H3m12 6v-4a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="chevrons" viewBox="0 0 48 50">
+        <path fill="#ffac21" d="M5 6 22 23Q26 27 22 31L5 48Q2 51 2 46L9 27 2 8Q1 3 5 6Z"/>
+        <path fill="#ffde42" d="M5 2 22 19Q26 23 22 27L5 44Q2 47 2 42L9 23 2 4Q1-1 5 2Z"/>
+        <path fill="#ff9821" d="M26 3 46 23Q50 27 46 31L26 51Q22 53 23 48L31 27 23 6Q22 1 26 3Z"/>
+        <path fill="#fff794" d="M26 0 46 20Q50 24 46 28L26 48Q22 50 23 45L31 24 23 3Q22-2 26 0Z"/>
+      </symbol>
+      <path id="star" d="M0-49Q3-49 6-43L18-19 44-15Q55-13 47-5L28 13 33 40Q34 50 25 45L0 32-25 45Q-34 50-33 40L-28 13-47-5Q-55-13-44-15L-18-19-6-43Q-3-49 0-49"/>
+      <path id="twinkle" d="M0-24C3-6 5-4 20 0 5 4 3 6 0 24-3 6-5 4-20 0-5-4-3-6 0-24"/>
+    </defs>
+  </svg>
+
+  <div class="scenery" aria-hidden="true">
+    <div class="rays"></div>
+    <div class="halftone"></div>
+    <div class="sprinkles"></div>
+    <div class="prop box red"></div>
+    <div class="prop box violet"></div>
+    <div class="prop coin left"></div>
+    <div class="prop coin right"></div>
+  </div>
+
+  <header class="tools">
+    <div class="mode-picker">
+      <button type="button" class="tool" id="mode" aria-controls="modes" aria-expanded="false" aria-label="切换模式，当前为经典模式">
+        <svg aria-hidden="true"><use href="#gamepad"/></svg>
+        <span>经典模式</span>
+        <svg aria-hidden="true" class="down" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div id="modes" role="group" aria-label="选择玩法" hidden>
+        <button type="button" aria-pressed="true"><kbd>1</kbd><span>经典模式<small>转盘随机停下，指针固定</small></span></button>
+        <button type="button" aria-pressed="false"><kbd>2</kbd><span>针尖起舞<small>针尖当轴，针尾转圈</small></span></button>
+        <button type="button" aria-pressed="false"><kbd>3</kbd><span>地心引力<small>指针自由下落，左右摇摆</small></span></button>
+        <button type="button" aria-pressed="false"><kbd>4</kbd><span>形影不离<small>指针和转盘一起旋转</small></span></button>
+      </div>
+    </div>
+    <div class="utilities">
+      <button type="button" class="tool" id="sound" title="关闭音效 (M)" aria-label="音效" aria-pressed="true">
+        <svg aria-hidden="true"><use href="#speaker"/></svg>
+      </button>
+      <button type="button" class="tool" id="fullscreen" title="进入全屏 (F)" aria-label="全屏" aria-pressed="false">
+        <svg aria-hidden="true"><use href="#expand"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <div class="heading">
+      <h1><img src="assets/logo.webp" alt="幸运大转盘" draggable="false"></h1>
+      <div id="result" role="status" aria-live="polite"></div>
+    </div>
+    <div id="wheel" data-mode="classic" role="img" aria-label="顶部小扇形为一等奖，其余为谢谢参与，指针朝上">
+      <!-- A fixed gilt frame surrounds two independently movable layers. -->
+      <svg class="rim" viewBox="-400 -400 800 800" aria-hidden="true">
+        <defs>
+          <linearGradient id="brass" x2="0" y2="1">
+            <stop stop-color="#fffbc0"/>
+            <stop offset=".12" stop-color="#ffdf32"/>
+            <stop offset=".34" stop-color="#ff9a06"/>
+            <stop offset=".47" stop-color="#fff076"/>
+            <stop offset=".6" stop-color="#ffb519"/>
+            <stop offset=".87" stop-color="#ff7c03"/>
+            <stop offset="1" stop-color="#ffc931"/>
+          </linearGradient>
+          <linearGradient id="gold" x2=".23" y2="1">
+            <stop stop-color="#ffffdf"/>
+            <stop offset=".21" stop-color="#ffed60"/>
+            <stop offset=".57" stop-color="#ffb413"/>
+            <stop offset=".8" stop-color="#ff8c07"/>
+            <stop offset="1" stop-color="#ffda39"/>
+          </linearGradient>
+          <linearGradient id="redRim" x2="0" y2="1">
+            <stop stop-color="#ff7850"/>
+            <stop offset=".18" stop-color="#ff3636"/>
+            <stop offset=".55" stop-color="#fa172b"/>
+            <stop offset=".89" stop-color="#e60729"/>
+            <stop offset="1" stop-color="#ff4246"/>
+          </linearGradient>
+          <linearGradient id="rimShine">
+            <stop stop-color="#ff8125"/>
+            <stop offset=".12" stop-color="#ffffd7"/>
+            <stop offset=".33" stop-color="#fdc22d"/>
+            <stop offset=".56" stop-color="#ff7f14"/>
+            <stop offset=".76" stop-color="#fff894"/>
+            <stop offset="1" stop-color="#ff9a07"/>
+          </linearGradient>
+          <radialGradient id="orb" cx="42%" cy="31%" r="69%">
+            <stop stop-color="white"/>
+            <stop offset=".57" stop-color="#ffffdc"/>
+            <stop offset=".85" stop-color="#fff789"/>
+            <stop offset="1" stop-color="#ffbd13"/>
+          </radialGradient>
+          <radialGradient id="flare">
+            <stop stop-color="#fff"/>
+            <stop offset=".39" stop-color="#fffbbb"/>
+            <stop offset=".6" stop-color="#ffcf21" stop-opacity=".75"/>
+            <stop offset="1" stop-color="#ffb401" stop-opacity="0"/>
+          </radialGradient>
+          <g id="light">
+            <circle cy="2.3" r="15.3" fill="#a20c10" opacity=".62"/>
+            <circle r="14.6" fill="url(#brass)"/>
+            <circle r="11.7" fill="url(#orb)"/>
+          </g>
+        </defs>
+        <circle cy="10" r="389" fill="#891138" stroke="#481562" stroke-width="3"/>
+        <circle cy="9" r="387" fill="#ca1120"/>
+        <circle cy="7" r="386.5" fill="#f4560d"/>
+        <circle cy="4" r="388" fill="url(#rimShine)"/>
+        <circle r="390" fill="url(#brass)" stroke="#ff8924" stroke-width="2"/>
+        <circle r="387" fill="none" stroke="#fffaca" stroke-width="2.8"/>
+        <circle r="379" fill="#a51d13" stroke="#f88205" stroke-width="2"/>
+        <circle cy="1.5" r="376.5" fill="url(#redRim)"/>
+        <circle r="372" fill="none" stroke="#ff9a69" stroke-width="2" opacity=".75"/>
+        <circle r="338" fill="#c51b13"/>
+        <circle r="332" fill="url(#brass)" stroke="#ffac1c" stroke-width="3"/>
+        <circle r="328" fill="none" stroke="#fff8a7" stroke-width="2"/>
+        <circle r="322" fill="#d0470d"/>
+        <g id="bulbs"></g>
+        <g id="glows"></g>
+      </svg>
+
+      <div id="rotor">
+        <svg viewBox="-400 -400 800 800" aria-hidden="true">
+          <defs>
+            <radialGradient id="vanilla" cy="48%" r="54%">
+              <stop stop-color="#fffce3"/>
+              <stop offset=".64" stop-color="#fff3ba"/>
+              <stop offset=".91" stop-color="#ffde79"/>
+              <stop offset="1" stop-color="#ffc447"/>
+            </radialGradient>
+            <radialGradient id="ruby" cx="0" cy="0" r="335" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#ff8147"/>
+              <stop offset=".54" stop-color="#ff4238"/>
+              <stop offset=".93" stop-color="#f51933"/>
+              <stop offset="1" stop-color="#dc0b24"/>
+            </radialGradient>
+            <radialGradient id="shade">
+              <stop offset=".89" stop-color="#fc7406" stop-opacity="0"/>
+              <stop offset=".96" stop-color="#ea4a03" stop-opacity=".12"/>
+              <stop offset="1" stop-color="#932200" stop-opacity=".46"/>
+            </radialGradient>
+            <linearGradient id="toffee" x2="0" y2="1">
+              <stop stop-color="#ff9c19"/>
+              <stop offset=".52" stop-color="#fb7113"/>
+              <stop offset="1" stop-color="#ed4810"/>
+            </linearGradient>
+            <linearGradient id="lemon" x2="0" y2="1">
+              <stop stop-color="white"/>
+              <stop offset=".35" stop-color="#fffaad"/>
+              <stop offset="1" stop-color="#ffde29"/>
+            </linearGradient>
+            <clipPath id="circle"><circle r="319"/></clipPath>
+          </defs>
+          <g clip-path="url(#circle)">
+            <circle id="wide" r="319" fill="url(#vanilla)"/>
+            <g id="beams"></g>
+            <g id="patterns"></g>
+            <g id="sector">
+              <path id="slice" stroke="#ffb51b" stroke-width="9"/>
+              <path id="edge" fill="none" stroke="#fffaac" stroke-width="3"/>
+            </g>
+            <circle r="319" fill="url(#shade)"/>
+            <g id="minor-label" class="lettering" text-anchor="middle"></g>
+            <g id="major-label" class="lettering" text-anchor="middle"></g>
+          </g>
+        </svg>
+      </div>
+
+      <div id="pointer">
+        <svg viewBox="-400 -400 800 800" aria-hidden="true">
+          <defs>
+            <linearGradient id="shaft" x2=".8" y2=".3">
+              <stop stop-color="#ff941c"/>
+              <stop offset=".3" stop-color="#fff781"/>
+              <stop offset=".53" stop-color="#fffcca"/>
+              <stop offset=".72" stop-color="#ffda43"/>
+              <stop offset="1" stop-color="#ff9717"/>
+            </linearGradient>
+            <linearGradient id="arrow" x2=".16" y2="1">
+              <stop stop-color="#ff8c48"/>
+              <stop offset=".3" stop-color="#ff4844"/>
+              <stop offset=".83" stop-color="#ee0a2b"/>
+              <stop offset="1" stop-color="#b90323"/>
+            </linearGradient>
+            <radialGradient id="enamel" cx="38%" cy="17%" r="83%">
+              <stop stop-color="#ff7252"/>
+              <stop offset=".5" stop-color="#ff202e"/>
+              <stop offset=".9" stop-color="#e50522"/>
+              <stop offset="1" stop-color="#b0011c"/>
+            </radialGradient>
+            <path id="needle" d="M0-194Q4-194 7-187L56-86Q60-75 48-77L30-81 39 0H-39L-30-81-48-77Q-60-75-56-86L-7-187Q-4-194 0-194Z"/>
+          </defs>
+          <use href="#needle" y="4" stroke="#9e3004" stroke-width="3"/>
+          <use href="#needle" fill="url(#shaft)"/>
+          <path fill="url(#arrow)" d="M0-181 46-86 22-91 31-29H-31L-22-91-46-86Z"/>
+          <path fill="#bd001e" opacity=".6" d="M0-181 0-108 46-86Z"/>
+          <path fill="#a40023" opacity=".38" d="M0-108 22-91 31-29H0Z"/>
+          <path fill="#ffb993" d="M0-181 -40-94-30-101Z"/>
+          <circle cy="5" r="71" fill="#991912"/>
+          <circle cy="3" r="71" fill="#ff8209"/>
+          <circle r="70" fill="url(#gold)" stroke="url(#rimShine)" stroke-width="3"/>
+          <circle cy="-1" r="66" fill="none" stroke="#ffffad" stroke-width="1.8"/>
+          <circle r="57" fill="#ffea64"/>
+          <circle cy="-1.5" r="57" fill="#ae320a"/>
+          <circle r="54" fill="url(#enamel)"/>
+          <path d="M-46-16Q-27-63 20-46Q-21-52-46-16" fill="#ffbeb0"/>
+          <g transform="scale(.78)">
+            <use href="#star" y="3" fill="#9c0511" stroke="#b80610" stroke-width="4"/>
+            <use href="#star" y="1" fill="#f68502" stroke="#fb7d08" stroke-width="3"/>
+            <use href="#star" y="-2" fill="url(#gold)" stroke="#fff48c" stroke-width="2"/>
+            <path fill="#fff5a1" d="M0-49V0L-17-21Z"/>
+            <path fill="#ffb103" d="M0-49V0L17-21Z"/>
+            <path fill="#ffdf31" d="M0 0 47-14 27 11Z"/>
+            <path fill="#ff9314" d="M0 0 30 41 0 29Z"/>
+            <path fill="#fff47c" d="M0 0-30 41-27 11Z"/>
+            <path fill="#ffbd0c" d="M0 0-47-14-17-21Z"/>
+          </g>
+        </svg>
+      </div>
+      <div id="pin" hidden></div>
+      <i class="shine"></i><i class="shine second"></i>
+    </div>
+    <div class="actions">
+      <svg class="chevrons" aria-hidden="true"><use href="#chevrons"/></svg>
+      <button type="button" id="spin" aria-keyshortcuts="Space"><span>开始抽奖</span></button>
+      <svg class="chevrons mirror" aria-hidden="true"><use href="#chevrons"/></svg>
+    </div>
+    <p class="hint"><kbd>空格键</kbd><span>开始抽奖</span></p>
+  </main>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <script src="game.js"></script>
+</body>
+</html>
