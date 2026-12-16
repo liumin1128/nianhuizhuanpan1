@@ -331,6 +331,7 @@ main {
 }
 h1 { width: 100%; transition: transform .24s, opacity .16s; }
 h1 img { width: 100%; display: block; filter: drop-shadow(0 .25vmin .25vmin #0806929c); }
+.spinning main:has(#wheel[data-mode="tip"]) h1 { transform: translateY(-19%) scale(.65); }
 .finished h1 { transform: scale(.5); opacity: 0; }
 #result {
   position: absolute;
@@ -371,17 +372,8 @@ h1 img { width: 100%; display: block; filter: drop-shadow(0 .25vmin .25vmin #080
 .rim { filter: drop-shadow(0 1.1em 1em #0d219682); }
 #rotor, #pointer { will-change: transform; }
 #pointer svg { filter: drop-shadow(0 .64em .44em #99300877); }
-#pin {
-  position: absolute;
-  width: 4.4%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  translate: -50% -50%;
-  background: radial-gradient(circle at 36% 30%, #fff 0 14%, #fff230 29%, #ffae00 51%, #dc5600 74%);
-  border: .23em solid #fffeaf;
-  box-shadow: 0 0 1.4em #fff13f, 0 .3em .35em #a32703;
-  animation: reveal .25s;
-}
+/* The shared SVG's tip is 194 units above the center of its 800-unit viewBox. */
+#wheel[data-mode="tip"] #pointer { transform-origin: 50% calc(50% - 194 / 800 * 100%); }
 .lettering { font-weight: 900; stroke-linejoin: round; }
 .shine {
   position: absolute;
@@ -767,7 +759,6 @@ h1 img { width: 100%; display: block; filter: drop-shadow(0 .25vmin .25vmin #080
           </g>
         </svg>
       </div>
-      <div id="pin" hidden></div>
       <i class="shine"></i><i class="shine second"></i>
     </div>
     <div class="actions">
@@ -785,7 +776,6 @@ const $ = selector => document.querySelector(selector);
 const wheel = $('#wheel');
 const rotor = $('#rotor');
 const pointer = $('#pointer');
-const pin = $('#pin');
 const result = $('#result');
 const spin = $('#spin');
 const modeButton = $('#mode');
@@ -924,23 +914,16 @@ function drawFace() {
   wheel.setAttribute('aria-label', (bottom ? '下' : '上') + '方小扇形为' + narrow + '，其余为' + wide);
 }
 
-// Angles are clockwise from 12 o'clock. All coordinates are in the 800-unit SVG.
-const lengthOfNeedle = 194;
-const tipAnchor = { x: 70, y: -24 };
-pin.style.left = (50 + tipAnchor.x / 8) + '%';
-pin.style.top = (50 + tipAnchor.y / 8) + '%';
-function show(plate, arm, anchor = null) {
-  pose = { plate, arm, anchor };
+// Angles are clockwise from 12 o'clock.
+function show(plate, arm) {
+  pose = { plate, arm };
   rotor.style.transform = 'rotate(' + plate + 'deg)';
-  const rotation = 'rotate(' + arm + 'deg)';
-  pointer.style.transform = anchor
-    ? 'translate(' + anchor.x / 8 + '%, ' + anchor.y / 8 + '%) ' + rotation + ' translateY(' + lengthOfNeedle / 8 + '%)'
-    : rotation;
-  pin.hidden = anchor !== tipAnchor;
+  pointer.style.transform = 'rotate(' + arm + 'deg)';
 }
 
 function landedOnPrize() {
-  const direction = pose.anchor ? Math.atan2(pose.anchor.x, -pose.anchor.y) / toRad : pose.arm;
+  // When the tip is the pivot, it stays at 12 o'clock regardless of arm rotation.
+  const direction = mode === 'tip' ? 0 : pose.arm;
   const center = pose.plate + (mode === 'gravity' ? 180 : 0);
   const distance = Math.abs(angleMod(direction - center + 180) - 180);
   return mode === 'classic' ? distance < halfSlice : distance >= halfSlice;
@@ -988,22 +971,6 @@ function travel(t) {
   if (t < ramp) return t*t / (2*ramp*area);
   if (t < brake) return (t-ramp/2) / area;
   return 1 - (1-brake) / (3*area) * ((1-t) / (1-brake)) ** 3;
-}
-
-function spinOnTip(t) {
-  const catchTime = .132;
-  const tilt = Math.atan2(tipAnchor.x, -tipAnchor.y) / toRad;
-  if (t < catchTime) {
-    const u = (1 - Math.cos(Math.PI * t/catchTime)) / 2;
-    show(0, tilt * u, {
-      x: tipAnchor.x * u,
-      y: tipAnchor.y * u - lengthOfNeedle * (1 - u)
-    });
-  } else {
-    if (pin.hidden) tone(1340, .14, .09);
-    const turns = round.gentle ? 1 : 4;
-    show(0, tilt + turns * 360 * travel((t-catchTime)/(1-catchTime)), tipAnchor);
-  }
 }
 
 function replayLabel(text) {
@@ -1076,7 +1043,7 @@ function animate(now) {
   const plate = round.from + round.distance * progress;
   switch (mode) {
     case 'classic': show(plate, 0); break;
-    case 'tip': spinOnTip(t); break;
+    case 'tip': show(0, (round.gentle ? 1 : 4) * 360 * progress); break;
     case 'gravity': show(0, round.gentle ? gentleSwing(t) : swing(t)); break;
     case 'together': show(plate, plate); break;
   }

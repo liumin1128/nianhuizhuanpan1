@@ -226,6 +226,7 @@ main {
 }
 h1 { width: 100%; transition: transform .24s, opacity .16s; }
 h1 img { width: 100%; display: block; filter: drop-shadow(0 .25vmin .25vmin #0806929c); }
+.spinning main:has(#wheel[data-mode="tip"]) h1 { transform: translateY(-19%) scale(.65); }
 .finished h1 { transform: scale(.5); opacity: 0; }
 #result {
   position: absolute;
@@ -266,17 +267,8 @@ h1 img { width: 100%; display: block; filter: drop-shadow(0 .25vmin .25vmin #080
 .rim { filter: drop-shadow(0 1.1em 1em #0d219682); }
 #rotor, #pointer { will-change: transform; }
 #pointer svg { filter: drop-shadow(0 .64em .44em #99300877); }
-#pin {
-  position: absolute;
-  width: 4.4%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  translate: -50% -50%;
-  background: radial-gradient(circle at 36% 30%, #fff 0 14%, #fff230 29%, #ffae00 51%, #dc5600 74%);
-  border: .23em solid #fffeaf;
-  box-shadow: 0 0 1.4em #fff13f, 0 .3em .35em #a32703;
-  animation: reveal .25s;
-}
+/* The shared SVG's tip is 194 units above the center of its 800-unit viewBox. */
+#wheel[data-mode="tip"] #pointer { transform-origin: 50% calc(50% - 194 / 800 * 100%); }
 .lettering { font-weight: 900; stroke-linejoin: round; }
 .shine {
   position: absolute;
